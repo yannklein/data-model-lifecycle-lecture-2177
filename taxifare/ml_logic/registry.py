@@ -62,6 +62,14 @@ def save_model(model: keras.Model = None) -> None:
         print("✅ Model saved to GCS")
 
         return None
+    
+    if MODEL_TARGET == "mlflow":
+        mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+        mlflow.tensorflow.log_model(
+            model,
+            registered_model_name=MLFLOW_MODEL_NAME,
+            artifact_path="models"
+        )
 
     return None
 
@@ -124,12 +132,16 @@ def load_model(stage="Production") -> keras.Model:
 
         # Load model from MLflow
         model = None
-        pass  # YOUR CODE HERE
+        mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+        client = MlflowClient()
+        versions = client.get_latest_versions(MLFLOW_MODEL_NAME, stages=[stage])
+        model_uri = versions[0].source
+        model = mlflow.tensorflow.load_model(
+            model_uri=model_uri
+        )
         return model
     else:
         return None
-
-
 
 def mlflow_transition_model(current_stage: str, new_stage: str) -> None:
     """
@@ -157,7 +169,6 @@ def mlflow_transition_model(current_stage: str, new_stage: str) -> None:
 
     return None
 
-
 def mlflow_run(func):
     """
     Generic function to log params and results to MLflow along with TensorFlow auto-logging
@@ -180,3 +191,17 @@ def mlflow_run(func):
 
         return results
     return wrapper
+
+
+# mlflow.end_run()
+#     mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+#     mlflow.set_experiment(experiment_name=MLFLOW_EXPERIMENT)
+
+#     with mlflow.start_run():
+#         mlflow.tensorflow.autolog()
+#         train(...)
+
+# mlflow_run(train(...))
+
+# @mlflow_run
+# train(...)
